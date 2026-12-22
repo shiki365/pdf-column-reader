@@ -17,7 +17,13 @@
   const KANA_ONLY = /^[぀-ヿー\s]+$/;
   const LATIN_END = /[A-Za-z0-9,.;:!?'")\]]$/;
   const LATIN_START = /^[A-Za-z0-9("'[]/;
-  const MARK_START = /^[　・●○■□◆◇▼▽▲△▶▷※★☆「『【〈《（(•◎◉➤→\-–—―]|^[0-9０-９]+[.．)）、]|^[第①-⑳]/;
+  const MARK_START = /^[　・●○■□◆◇▼▽▲△▶▷※★☆•◎◉➤→\-–]|^[0-9０-９]+[.．)）、]|^[第①-⑳]/;
+  // These open a paragraph too (a line of dialogue; a skill, a label, an aside), but turn up just as well where a
+  // sentence runs on from the line before.
+  const TALK_START = /^[「『]/;
+  const ASIDE_START = /^[【〈《（(—―]/;
+  const SENTENCE_END = /[。．.！？!?…‥—―][」』】〉》）)]*$|[」』]$/;
+  const NUMBER_END = /[0-9０-９][\s\-–—―]*$/;                     // a page number, a line of a table of contents, values
 
   function percentile(values, p) {
     if (!values.length) return 0;
@@ -163,13 +169,43 @@
     };
   }
 
-  // Should line b start a new paragraph after line a? Each line carries its region's text edges.
-  function breaksAfter(a, b) {
-    if (a.right - a.x1 > 1.5 * a.h) return true;                 // a stops short of the right edge
-    if (b.x0 - b.left > 0.6 * b.h) return true;                  // b is indented
-    if (MARK_START.test(b.text)) return true;                    // b starts with a bullet, a bracket, a number
-    if (a.sameRegion && a.gapBelow > 1.7 * a.lineGap) return true; // a wide space between the lines
-    return false;
+  // Each line carries its region's text edges and line distance.
+  const stopsShort = a => a.right - a.x1 > 1.5 * a.h;
+  const isIndented = b => b.x0 - b.left > 0.6 * b.h;
+  const isSpaced = a => a.sameRegion && a.gapBelow > 1.7 * a.lineGap;
+
+  // How does the text set its paragraphs off: with an "indent", a wider "space", or not at all (null)? Counted where the
+  // line before stops short, so that a paragraph surely starts; dialogue on its own, since it often stays flush left.
+  function paragraphStyle(flow) {
+    // In a column of one-line paragraphs the middle distance is the wider one, so look at lines that run on as well.
+    const pitch = median(flow.filter(a => a.sameRegion && !stopsShort(a)).map(a => a.gapBelow / a.h));
+    const isSetApart = a => a.sameRegion && a.gapBelow > 1.15 * Math.min(a.lineGap, pitch * a.h);
+    const count = { talk: { all: 0, indent: 0, space: 0 }, other: { all: 0, indent: 0, space: 0 } };
+    flow.forEach((b, i) => {
+      if (!b.line || !stopsShort(flow[i - 1]) || MARK_START.test(b.text)) return;   // b.line 0: the first of its region
+      const c = count[TALK_START.test(b.text) ? "talk" : "other"];
+      c.all++;
+      if (isIndented(b)) c.indent++;
+      else if (isSetApart(flow[i - 1])) c.space++;
+    });
+    const style = ({ all, indent, space }) => all < 4 ? null
+      : indent > all * 2 / 3 ? "indent" : indent + space > all * 2 / 3 ? "space" : null;
+    return { talk: style(count.talk), other: style(count.other), isSetApart };
+  }
+
+  // Should line b start a new paragraph after line a? styles: what paragraphStyle found.
+  function breaksAfter(a, b, styles) {
+    if (stopsShort(a) || isIndented(b)) return true;
+    if (MARK_START.test(b.text)) return true;                    // b starts with a bullet, a number
+    const talk = TALK_START.test(b.text);
+    if (talk || ASIDE_START.test(b.text)) {
+      if (NUMBER_END.test(a.text)) return true;
+      // After a finished sentence, unless a paragraph would have been set off here (between columns a space cannot show).
+      const style = styles[talk ? "talk" : "other"];
+      const goesOn = (style === "indent" || (style === "space" && a.sameRegion)) && !styles.isSetApart(a);
+      if (SENTENCE_END.test(a.text) && !goesOn) return true;
+    }
+    return isSpaced(a);                                          // a wide space between the lines
   }
 
   // pages: [{ number, layout }]; opts: { joinLines, pageMarks }
@@ -196,6 +232,7 @@
         }));
       });
     }
+    const styles = paragraphStyle(flow);
     const paras = [];
     let para = null, prev = null;
     const start = sep => {
@@ -214,10 +251,10 @@
       } else {
         // A new paragraph where the lines would not be joined; the text between lines stays what it always was.
         const heading = item.first && (item.full || prev.full);
-        const broken = heading || breaksAfter(prev, item);
+        const broken = heading || breaksAfter(prev, item, styles);
         const sep = !opts.joinLines ? (item.first ? "\n\n" : "\n")
           : heading ? "\n\n"                                       // a heading band and the columns around it
-            : broken ? (prev.sameRegion && prev.gapBelow > 1.7 * prev.lineGap ? "\n\n" : "\n")
+            : broken ? (isSpaced(prev) ? "\n\n" : "\n")
               : "";
         if (broken) {
           start(sep);

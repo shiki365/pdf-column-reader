@@ -516,12 +516,28 @@
     status(message, false);
   }
 
-  // Some PDF makers map kanji to look-alike code points (the Kangxi radicals, e.g. U+2F47 for 日); fold those back.
-  const cleanText = s => s.replace(/[\u2e80-\u2fdf\uf900-\ufaff]/g, c => c.normalize("NFKC"));
+  // Some PDF makers map a letter to a look-alike that shares its glyph in the font: a kanji to its radical (U+2F47 for
+  // 日), a bracket or a mark to another kind of it. NFKC folds most of them back; these are the ones it leaves alone, or
+  // turns into an old or a half-width form.
+  const LOOKALIKES = new Map([
+    [0x02bb, 0x2018], [0x02bc, 0x2019], [0x2027, 0x30fb], [0x2035, 0xff40], [0x2215, 0xff0f],   // ‘ ’ ・ ｀ ／
+    [0x2e8e, 0x5140], [0x2e90, 0x5c22], [0x2e92, 0x5df3], [0x2e93, 0x5e7a], [0x2e94, 0x5f51],   // 兀 尢 巳 幺 彑
+    [0x2e99, 0x6535], [0x2e9b, 0x65e1], [0x2ea0, 0x6c11], [0x2ec1, 0x864e], [0x2ec4, 0x897f],   // 攵 旡 民 虎 西
+    [0x2ed1, 0x9577], [0x2ed8, 0x9752], [0x2ee4, 0x9b3c], [0x2ee8, 0x9ea6], [0x2ee9, 0x9ec4],   // 長 青 鬼 麦 黄
+    [0x2eeb, 0x6589], [0x2eed, 0x6b6f], [0x2eef, 0x7adc], [0x2ef2, 0x4e80], [0x2f3e, 0x6238],   // 斉 歯 竜 亀 戸
+    [0x2fca, 0x9ed2], [0xfe13, 0xff1a], [0xfe14, 0xff1b], [0xfe15, 0xff01], [0xfe16, 0xff1f],   // 黒 ： ； ！ ？
+  ].map(pair => pair.map(code => String.fromCharCode(code))));
+  const cleanText = s => s.replace(/[\u02bb\u02bc\u2027\u2035\u2215\u2329\u232a\u2e80-\u2fdf\uf900-\ufaff\ufe13-\ufe16]/g,
+    c => LOOKALIKES.get(c) || c.normalize("NFKC"));
 
   // PDF.js text runs -> layout items in top-down page points.
   function toItems(content, vp) {
     const items = [];
+    // A dash may come as U+0336, a stroke that PDF.js gives no width, so what follows it sits that much too far left.
+    // In struck-through text, where a stroke follows every letter, the strokes are real and stay.
+    const all = content.items.map(it => it.str || "").join("");
+    const dashed = all.includes("\u0336") && !/(?:[^\u0336]\u0336){3}/.test(all);
+    let shift = 0, end = null;
     for (const it of content.items) {
       if (typeof it.str !== "string" || it.str.trim() === "") continue;
       const m = lib.Util.transform(vp.transform, it.transform);
@@ -529,8 +545,18 @@
       const style = content.styles[it.fontName] || {};
       const rotated = Math.abs(m[1]) > Math.abs(m[0]) * 0.5;   // text not running left to right
       const vertical = !!style.vertical || rotated;
-      const x0 = m[4], w = Math.abs(it.width) * vp.scale;
-      items.push({ s: cleanText(it.str), x0, x1: x0 + (vertical ? h : w), base: m[5], h, vertical });
+      const w = Math.abs(it.width) * vp.scale;
+      let x0 = m[4], s = it.str, dashes = 0;
+      if (dashed) {
+        // Still behind the dash, unless the PDF itself placed this run anew (then it does not start on top of the dash).
+        if (!end || Math.abs(m[5] - end.base) > 0.1 * h || x0 < end.x - h || x0 > end.x + shift - 0.5 * h) shift = 0;
+        end = { x: x0 + w, base: m[5] };
+        x0 += shift;
+        dashes = s.split("\u0336").length - 1;
+        shift += dashes * h;
+        s = s.replace(/\u0336/g, "\u2014");
+      }
+      items.push({ s: cleanText(s), x0, x1: x0 + (vertical ? h : w + dashes * h), base: m[5], h, vertical });
     }
     return items;
   }

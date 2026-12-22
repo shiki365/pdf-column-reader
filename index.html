@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="ja" data-langs="ja en ko">
+<head>
+<meta charset="utf-8">
+<script src="i18n.v1.js?v=2"></script>
+<script src="lang.en.v1.js?v=2"></script>
+<script src="lang.ko.v1.js?v=2"></script>
+<script src="theme.v1.js?v=2"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2段組PDFリーダー | shiki365 のツール置き場</title>
+<meta name="description" content="コピーしにくい2段組のシナリオやルールブックの PDF から、文章を段の順に取り出すツール。段落をクリック（タップ）するとその文章をコピーでき、全文もまとめて取り出せます。PDF はどこにも送られません。無料・登録不要。">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="2段組PDFリーダー">
+<meta property="og:title" content="2段組PDFリーダー">
+<meta property="og:description" content="コピーしにくい2段組のシナリオやルールブックの PDF から、文章を段の順に取り出すツール。段落をクリック（タップ）するとその文章をコピーでき、全文もまとめて取り出せます。PDF はどこにも送られません。無料・登録不要。">
+<meta property="og:url" content="https://shiki365.github.io/pdf-column-reader/">
+<meta property="og:image" content="https://shiki365.github.io/pdf-column-reader/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="2段組PDFリーダー － 2段組の PDF を1段組で読む">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+  /* The shared look of the shiki365 tools ("Verdigris"): a tabletop at night (dark) and a character sheet (light).
+     This block is the same in every tool: its source is _dev/design/tool.css in the shiki365.github.io
+     repository (put in by _dev/design/apply.js). Rules for one tool only go after it, under "This tool only".
+     Ink-navy surfaces, paper-white text, one verdigris signal color that is never confused with the
+     orange warnings. Headings sit on a rule like the sections of a character sheet; every control has the
+     same visible edge; the preview is left plain so nothing looks like part of the user's design.
+     Sections: tokens (dark, light) / page / panel and tabs / rows and controls / preview column / notes. */
+  :root {
+    color-scheme: dark;
+    --bg: #10141a; --panel: #171c24; --raised: #1e242e; --line: #2c3440; --line-soft: #222a35;
+    --frame: #6b7686;   /* edges of boxes and controls: 3:1 or more against --bg and --panel */
+    --fg: #e9e6df; --muted: #9ba4ae; --accent: #5ccfc0; --link: #7fdccf;
+    --button: #5ccfc0; --button-fg: #06211d; --button-hover: #7adbce;
+    --field: #0c0f14; --control: #232b36; --control-hover: #2d3744;
+    --pick: #17302f; --warn: #ffb86b; --error: #ff8f8f; --danger-bg: #4a2529; --danger-line: #a05560;
+    --mono: Consolas, "BIZ UDGothic", ui-monospace, monospace;
+  }
+  /* Light: follows the OS, unless a choice made with the switch (theme.v1.js) sets data-theme. */
+  @media (prefers-color-scheme: light) { :root:not([data-theme=dark]) {
+    color-scheme: light;
+    --bg: #f3f0e9; --panel: #fcfbf7; --raised: #efece4; --line: #d6d1c5; --line-soft: #e7e3d9;
+    --frame: #8b8778;
+    --fg: #1b1f24; --muted: #585e66; --accent: #0e6a5c; --link: #0b5c50;
+    --button: #0e6a5c; --button-fg: #ffffff; --button-hover: #0a5448;
+    --field: #ffffff; --control: #efece4; --control-hover: #e3dfd4;
+    --pick: #dcefe9; --warn: #8a4b00; --error: #b3261e; --danger-bg: #f7dcdc; --danger-line: #c47b7b;
+  } }
+  :root[data-theme=light] {
+    color-scheme: light;
+    --bg: #f3f0e9; --panel: #fcfbf7; --raised: #efece4; --line: #d6d1c5; --line-soft: #e7e3d9;
+    --frame: #8b8778;
+    --fg: #1b1f24; --muted: #585e66; --accent: #0e6a5c; --link: #0b5c50;
+    --button: #0e6a5c; --button-fg: #ffffff; --button-hover: #0a5448;
+    --field: #ffffff; --control: #efece4; --control-hover: #e3dfd4;
+    --pick: #dcefe9; --warn: #8a4b00; --error: #b3261e; --danger-bg: #f7dcdc; --danger-line: #c47b7b;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font-family: "Yu Gothic UI", "Meiryo", system-ui, sans-serif; font-size: 13px; line-height: 1.5; }
+
+  /* ---- Page */
+  header { padding: 10px 20px 14px; border-bottom: 1px solid var(--line); }
+  .topline { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; margin-bottom: 8px; }
+  .prefs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 18px; }
+  h1 { margin: 0 0 4px; font-size: 18px; line-height: 1.4; letter-spacing: .02em; }
+  /* The mark: a small die seen from a corner. */
+  h1::before { content: ""; display: inline-block; width: 9px; height: 9px; margin: 0 11px 0 3px;
+               background: var(--accent); transform: rotate(45deg); vertical-align: 2px; }
+  header p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.7; max-width: 84em; }
+  .home-link { display: inline-block; color: var(--muted); font-size: 12px; text-decoration: none; }
+  .home-link:hover { color: var(--fg); text-decoration: underline; }
+  .home-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .lang-switch, .theme-switch { margin: 0; color: var(--muted); font-size: 12px; }
+  .lang-switch a { color: var(--link); text-underline-offset: 3px; }
+  .lang-switch a[aria-current] { color: var(--fg); font-weight: 700; text-decoration: none; }
+  .theme-switch::before { content: "◐ " / ""; }
+  .theme-switch button { background: none; border: 0; border-radius: 0; padding: 0; min-height: 0; font: inherit;
+                         color: var(--link); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+  .theme-switch button:hover { background: none; color: var(--fg); }
+  .theme-switch button[aria-pressed=true] { color: var(--fg); font-weight: 700; text-decoration: none; }
+
+  main { display: grid; gap: 20px; padding: 16px 20px 40px;
+         grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); padding-inline: 12px; } header, footer { padding-inline: 12px; } }
+
+  /* ---- Panel and tabs */
+  .panel { background: var(--panel); border: 1px solid var(--frame); border-radius: 6px; padding: 0 14px 16px; min-width: 0; }
+  .tabbar { display: flex; gap: 0; margin: 0 -14px; padding: 0; border-bottom: 1px solid var(--line);
+            position: sticky; top: 0; background: var(--raised); z-index: 2; border-radius: 5px 5px 0 0;
+            /* Labels too long for a narrow screen (another language) scroll here instead of widening the panel. */
+            overflow-x: auto; scrollbar-width: none; }
+  .tabbar button { flex: 1 0 auto; border: 0; border-radius: 0; white-space: nowrap; background: transparent;
+                   color: var(--muted); padding: 9px 6px 10px; font-size: 12.5px; }
+  .tabbar button:hover { background: transparent; color: var(--fg); }
+  .tabbar button[aria-selected=true] { color: var(--fg); font-weight: 700; background: var(--panel);
+                                        box-shadow: inset 0 -2px 0 var(--accent); }
+  .tabbar button:focus-visible { outline-offset: -2px; }
+  /* On a phone, five short tabs fit without scrolling. */
+  @media (max-width: 480px) { .tabbar button { padding-inline: 3px; font-size: 12px; } }
+
+  /* A section of the sheet: its name sits on the rule. */
+  fieldset { border: 0; border-top: 1px solid var(--line); margin: 18px 0 0; padding: 2px 0 0; min-width: 0; }
+  section > fieldset:first-child, form > fieldset:first-child { border-top-color: transparent; margin-top: 8px; }
+  legend { padding: 0 10px 0 0; color: var(--fg); font-size: 12px; font-weight: 700; letter-spacing: .08em; }
+  legend::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 9px 0 2px;
+                   background: var(--accent); transform: rotate(45deg); vertical-align: 1px; }
+
+  /* ---- Rows and controls */
+  .row { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 10px; align-items: center; margin-top: 8px; }
+  .row > label { color: var(--muted); font-size: 12.5px; }
+  .row.wide { grid-template-columns: minmax(0, 1fr); }
+  .row.sub > label { padding-left: 10px; border-left: 2px solid var(--line); }
+  .with-value { display: grid; grid-template-columns: minmax(0, 1fr) 52px; gap: 8px; align-items: center; }
+  .with-value output, .color-alpha output { color: var(--fg); text-align: right; font-family: var(--mono); font-size: 12px;
+                                            font-variant-numeric: tabular-nums; }
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; align-items: center; }
+  .trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; align-items: center; }
+  .trio span { display: grid; gap: 2px; color: var(--muted); font-size: 11px; }
+  .color-alpha { display: grid; grid-template-columns: 56px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
+  .checks { display: grid; gap: 5px; }
+
+  select, input[type=text], input[type=number], textarea {
+    width: 100%; background-color: var(--field); color: var(--fg); font: inherit;
+    border: 1px solid var(--frame); border-radius: 4px; padding: 4px 8px; min-height: 28px; }
+  /* Own arrow for the pull-downs, drawn with two gradients so it follows the theme. */
+  select { appearance: none; -webkit-appearance: none; padding-right: 26px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+  input[type=number] { font-family: var(--mono); }
+  select:hover, input[type=text]:hover, input[type=number]:hover, textarea:hover { border-color: var(--fg); }
+  input[type=color] { width: 100%; height: 28px; padding: 2px; background: var(--field);
+                      border: 1px solid var(--frame); border-radius: 4px; cursor: pointer; }
+  input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  input[type=color]::-webkit-color-swatch { border: 0; border-radius: 2px; }
+  input[type=color]::-moz-color-swatch { border: 0; border-radius: 2px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); height: 20px; margin: 0; }
+  input[type=checkbox], input[type=radio] { accent-color: var(--accent); width: 15px; height: 15px; vertical-align: -3px; margin: 0 5px 0 0; }
+  select:focus-visible, input:focus-visible, textarea:focus-visible, button:focus-visible, summary:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px; }
+  .desc { margin: 8px 0 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+  .desc b { color: var(--fg); }
+  .desc code { font-family: var(--mono); color: var(--fg); }
+  .check { color: var(--fg); cursor: pointer; }
+  .tag31 { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid var(--line); border-radius: 3px;
+           color: var(--muted); font-family: var(--mono); font-size: 10px; line-height: 1.5; vertical-align: 1px; }
+
+  button { background: var(--control); color: var(--fg); border: 1px solid var(--frame);
+           border-radius: 4px; padding: 5px 13px; font: inherit; cursor: pointer; }
+  button:hover { background: var(--control-hover); border-color: var(--fg); }
+  button.primary { background: var(--button); border-color: var(--button); color: var(--button-fg); font-weight: 700; }
+  button.primary:hover { background: var(--button-hover); border-color: var(--button-hover); }
+  button.small { padding: 3px 9px; font-size: 12px; }
+  button.danger:hover { background: var(--danger-bg); border-color: var(--danger-line); }
+  button:disabled { opacity: .45; cursor: default; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; }
+
+  /* ---- Preview column */
+  .stage-wrap { position: sticky; top: 16px; display: grid; gap: 10px; min-width: 0; }
+  .stage { position: relative; overflow: hidden; border: 1px solid var(--frame); border-radius: 6px;
+           min-height: 240px; display: grid; place-items: center; padding: 28px 16px; }
+  .stage.bg-checker { background-color: #cfcfd6;
+    background-image: linear-gradient(45deg, #9a9aa5 25%, transparent 25% 75%, #9a9aa5 75%),
+                      linear-gradient(45deg, #9a9aa5 25%, transparent 25% 75%, #9a9aa5 75%);
+    background-size: 24px 24px; background-position: 0 0, 12px 12px; }
+  .stage.bg-dark { background-color: #26272e; }
+  .stage.bg-light { background-color: #f2f2f4; }
+  .stage.bg-scene { background: radial-gradient(ellipse at 30% 20%, #6d7fa8, transparent 60%),
+                    radial-gradient(ellipse at 80% 90%, #a8735a, transparent 55%), #2d3348; }
+  .frame-box { position: relative; outline: 1px dashed rgba(255, 64, 160, .85); outline-offset: 0; }
+  /* color-scheme must match the page inside, or Chromium paints the iframe opaque white (this page may be dark). */
+  .frame-box iframe { position: absolute; left: 0; top: 0; border: 0; background: transparent; transform-origin: 0 0; color-scheme: normal; }
+  .stage-info { position: absolute; left: 8px; bottom: 8px; padding: 1px 8px; border-radius: 3px; font-size: 11px;
+                color: #fff; background: rgba(0, 0, 0, .66); }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .bar .spacer { flex: 1; }
+  .bar select { width: auto; }
+  .bar input[type=text] { width: 160px; }
+  .seg { display: inline-flex; flex-wrap: wrap; border: 1px solid var(--frame); border-radius: 4px; overflow: hidden; }
+  .seg button { border: 0; border-right: 1px solid var(--line); border-radius: 0; padding: 4px 11px; background: transparent; }
+  .seg button:last-child { border-right: 0; }
+  .seg button:hover { background: var(--control); }
+  .seg button[aria-pressed=true] { background: var(--fg); color: var(--bg); font-weight: 700; }
+  .status { color: var(--muted); font-size: 12px; min-height: 1.5em; margin: 0; }
+  .status.error { color: var(--error); }
+  .size-note { color: var(--fg); font-size: 12.5px; }
+  .size-note b { font-family: var(--mono); font-size: 14px; color: var(--accent); }
+
+  .tester, .source-url { background: var(--panel); border: 1px solid var(--frame); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; }
+  .tester h2, .source-url h2 { margin: 0; font-size: 12px; color: var(--muted); font-weight: 400; }
+  .source-url .missing { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+  .source-url .warn { color: var(--warn); font-size: 12px; line-height: 1.7; }
+  .desc.warn-text { color: var(--warn); }
+  .custom { display: grid; grid-template-columns: 130px 110px minmax(0, 1fr); gap: 5px; align-items: center; }
+  .custom input[type=text] { width: 100%; }
+  @media (max-width: 560px) { .custom { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .custom .grow { grid-column: 1 / -1; } }
+  /* Save / copy is where the work ends: its own box with the signal color on its edge. */
+  .source-url + .bar, .tester + .bar { padding: 10px 12px; border: 1px solid var(--frame); border-radius: 6px; background: var(--raised);
+                                       box-shadow: inset 3px 0 0 var(--accent); }
+
+  details.css-out summary { cursor: pointer; color: var(--muted); }
+  details.css-out textarea { margin-top: 8px; height: 280px; font-family: var(--mono); font-size: 12px; white-space: pre; }
+
+  /* ---- Notes and footer */
+  .note { color: var(--muted); font-size: 12px; line-height: 1.85; margin: 0; }
+  .note code { font-family: var(--mono); background: var(--field); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--fg); }
+  .note h2 { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--fg); margin: 20px 0 6px; letter-spacing: .04em; }
+  .note h2::before { content: ""; flex: none; width: 6px; height: 6px; margin-left: 2px; background: var(--accent); transform: rotate(45deg); }
+  .note h2::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .note ol, .note ul { margin: 6px 0; padding-left: 1.5em; }
+  .note li::marker { color: var(--accent); }
+  .note b { color: var(--fg); }
+  .note a { color: var(--link); }
+  footer { border-top: 1px solid var(--line); padding: 14px 20px 40px; color: var(--muted); font-size: 12px; line-height: 1.9; }
+  footer a { color: var(--link); }
+
+  /* The font picker dialog (pcfonts.v2.js) reads the page variables; its fixed hover colors are set here. */
+  body .pcf-dialog { border-radius: 6px; border-color: var(--frame); }
+  body .pcf-list button.pcf-item:hover { background: var(--control); }
+  body .pcf-list button.pcf-item[aria-current=true] { background: var(--pick); }
+
+  /* ---- This tool only (2段組PDFリーダー): the drop area, the reading area (pages cut into columns, or the text). */
+  .drop { margin-top: 10px; border: 1px dashed var(--frame); border-radius: 4px; padding: 18px 12px; text-align: center;
+          color: var(--muted); font-size: 12px; line-height: 1.7; cursor: pointer; }
+  .drop b { color: var(--fg); }
+  .drop span { font-size: 11px; }
+  .drop:hover, .drop.over { border-color: var(--accent); border-style: solid; color: var(--fg); background: var(--raised); }
+  .drop:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .rules { margin: 8px 0 0; padding-left: 1.3em; }
+  .rules li { margin: 2px 0; }
+  .rules b { color: var(--fg); }
+
+  /* The reading area scrolls by itself, so the settings stay in reach. */
+  .reader { height: calc(100vh - 150px); min-height: 360px; overflow-y: auto; border: 1px solid var(--frame); border-radius: 6px;
+            background: var(--field); padding: 14px; }
+  @media (max-width: 860px) { .reader { height: 78vh; padding: 8px; } }
+  .reader:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .reader-empty { color: var(--muted); font-size: 12.5px; margin: 40px 0; text-align: center; }
+  .pv-page { margin: 0 auto 22px; }
+  .pv-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--muted); font-size: 12px; }
+  .pv-head b { color: var(--fg); font-family: var(--mono); }
+  .pv-head select { width: auto; }
+  /* The page itself keeps the PDF's own colors in both themes. */
+  .pv-sheet { position: relative; container-type: inline-size; width: 100%; background: #fff; box-shadow: 0 0 0 1px var(--line); }
+  .pv-sheet img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  /* What was read, drawn faintly over the page: the bands left out, the gutter, the reading order. */
+  .pv-cut, .pv-gutter, .pv-order { position: absolute; pointer-events: none; user-select: none; -webkit-user-select: none; }
+  .pv-cut { background: repeating-linear-gradient(135deg, rgb(0 0 0 / .10) 0 6px, rgb(0 0 0 / .03) 6px 12px); }
+  .pv-gutter { border-left: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent); }
+  .pv-order { min-width: 18px; min-height: 18px; margin: 3px 0 0 3px; border-radius: 9px; background: var(--accent); color: #fff;
+              font: 700 11px/18px var(--mono); text-align: center; opacity: .85; }
+  /* A see-through area over each paragraph: click (tap) to copy it. */
+  .pv-hit { position: absolute; border-radius: 3px; cursor: copy; -webkit-tap-highlight-color: transparent; }
+  .pv-hit:hover { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .pv-hit.copied { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 2px var(--accent); }
+  /* The page's text, see-through, over the drawn letters: what the mouse selects. */
+  .pv-run { position: absolute; transform-origin: 0 0; white-space: pre; color: transparent; font-family: sans-serif; font-weight: 400;
+    line-height: 1.2; letter-spacing: 0; overflow: clip; cursor: text; user-select: text; -webkit-user-select: text; }
+  .pv-run::selection { color: transparent; background: color-mix(in srgb, var(--accent) 38%, transparent); }
+  .pv-head, .pv-head * { user-select: none; -webkit-user-select: none; }
+  /* Side by side: each page and its text share a row; the page stays in sight while a longer text scrolls by. */
+  .reader { container: reader / inline-size; }
+  .pv-text { display: none; }
+  .side .pv-text { display: block; min-width: 0; margin-top: 10px; font-size: var(--text-size); line-height: 1.8; color: var(--fg); overflow-wrap: anywhere; }
+  .pt-para { margin: 0; padding: 1px 6px; border-radius: 3px; white-space: pre-wrap; }
+  .pt-para.gap:not(:first-child) { margin-top: 1em; }
+  .pv-text .empty { color: var(--muted); font-size: 12px; }
+  .linked { background: color-mix(in srgb, var(--accent) 10%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent); }
+  .pt-para.copied { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: 0 0 0 2px var(--accent); }
+  [data-from=text] .pv-run, [data-from=page] .pv-text { user-select: none; -webkit-user-select: none; }
+  @container reader (min-width: 600px) {
+    .side .pv-page { display: grid; grid-template-columns: var(--side-cols); column-gap: 14px; align-items: start; }
+    .side .pv-head { grid-column: 1 / -1; }
+    .side .pv-sheet { position: sticky; top: 0; }
+    .side .pv-text { margin-top: 0; }
+  }
+  .toast { position: fixed; z-index: 20; left: 50%; bottom: 18px; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0;
+           padding: 6px 12px; border-radius: 6px; background: var(--panel); color: var(--fg); border: 1px solid var(--accent);
+           box-shadow: 0 4px 16px rgb(0 0 0 / .25); font-size: 12.5px; pointer-events: none; }
+  .toast.error { border-color: var(--error); color: var(--error); }
+  .text-view { font-size: var(--text-size); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.9; color: var(--fg); max-width: 46em; margin: 0 auto;
+               user-select: text; }
+  .text-view .empty { color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="topline">
+    <a class="home-link" href="https://shiki365.github.io/">‹ shiki365 のツール置き場</a>
+    <div class="prefs">
+      <p class="lang-switch" data-lang-switch></p>
+      <p class="theme-switch" data-theme-switch></p>
+    </div>
+  </div>
+  <h1>2段組PDFリーダー</h1>
+  <p data-i18n>2段組のシナリオやルールブックの PDF から、文章を段の順に取り出します。ページは2段組のまま表示し、段を見分けて、<b>段落をクリック（タップ）すると、その段落の文章がコピーされます</b>。文字をなぞって、好きな所だけ選ぶこともできます。全文をまとめてコピーすることもできます。PDF はどこにも送られず、ブラウザの中だけで処理します。</p>
+</header>
+
+<main>
+  <!-- Left: the file and how to read it. -->
+  <div class="panel">
+    <fieldset>
+      <legend>PDF</legend>
+      <div class="drop" id="drop" role="button" tabindex="0" data-i18n><b>ここに PDF をドラッグ＆ドロップ</b>／クリックして選ぶ<br><span>文字を選択・コピーできる横書きの PDF 向けです</span></div>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+      <p class="desc" id="fileInfo">まだ PDF を開いていません。</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>段の分け方</legend>
+      <div class="row"><label for="mode">段組</label>
+        <select id="mode">
+          <option value="auto">ページごとに自動で見分ける</option>
+          <option value="one">すべて1段として読む</option>
+          <option value="two">すべて2段として読む</option>
+        </select></div>
+      <div class="row" id="splitRow" hidden><label for="split">段の境目</label>
+        <span class="with-value"><input type="range" id="split" min="30" max="70" step="1" value="50"><output id="splitOut"></output></span></div>
+      <p class="desc">自動では、ページの中ほどにある縦のすき間を段の境目とみなします。うまく分かれないページは、右のページの見出しで1段・2段を選び直せます。</p>
+      <div class="row"><label for="marginTop">上を除く</label>
+        <span class="with-value"><input type="range" id="marginTop" min="0" max="15" step="0.5" value="0"><output id="marginTopOut"></output></span></div>
+      <div class="row"><label for="marginBottom">下を除く</label>
+        <span class="with-value"><input type="range" id="marginBottom" min="0" max="15" step="0.5" value="0"><output id="marginBottomOut"></output></span></div>
+      <p class="desc">ページの上下にある柱（作品名や章の名前）やページ番号を、テキストから外します。外した部分は、ページの上に斜線で示します。</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>テキスト</legend>
+      <div class="row wide"><span class="checks">
+        <label class="check"><input type="checkbox" id="joinLines" checked> 段落の中の改行をつなぐ</label>
+        <label class="check"><input type="checkbox" id="dropRuby" checked> ルビ（ふりがな）を除く</label>
+        <label class="check"><input type="checkbox" id="pageMarks"> ページの区切りに番号を入れる（[p.3]）</label>
+      </span></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>表示</legend>
+      <div class="row"><label for="pageWidth">ページの幅</label>
+        <span class="with-value"><input type="range" id="pageWidth" min="40" max="100" step="5" value="100"><output id="pageWidthOut"></output></span></div>
+      <div class="row"><label for="fontSize">文字の大きさ</label>
+        <span class="with-value"><input type="range" id="fontSize" min="12" max="24" step="1" value="15"><output id="fontSizeOut"></output></span></div>
+      <p class="desc">「文字の大きさ」はテキストに効きます。並べて見るときは、「ページの幅」を狭めるとテキストの幅が広がります。</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>知っておいてほしいこと</legend>
+      <ul class="desc rules">
+        <li data-i18n><b>自分で読むためのツールです。</b>抜き出した文章を、配布したり公開したりしないでください。</li>
+        <li>セッションで使う範囲（描写の読み上げ、メモ）も含めて、作品ごとの規約に従ってください。</li>
+        <li>作者の設定で文字のコピーが許可されていない PDF と、パスワードのかかった PDF は開きません。</li>
+      </ul>
+    </fieldset>
+  </div>
+
+  <!-- Right: the page in one column, or its text. -->
+  <div class="stage-wrap">
+    <div class="bar">
+      <span class="seg" id="viewSeg" aria-label="表示">
+        <button type="button" data-view="page" aria-pressed="true">ページの見た目</button>
+        <button type="button" data-view="both" aria-pressed="false">並べて見る</button>
+        <button type="button" data-view="text" aria-pressed="false">テキスト</button>
+      </span>
+      <span class="spacer"></span>
+      <button type="button" class="primary" id="copyAll" disabled>テキストをすべてコピー</button>
+    </div>
+    <div class="reader" id="reader" tabindex="0" aria-label="読む画面">
+      <p class="reader-empty" id="readerEmpty">PDF を開くと、ここにページが表示されます。</p>
+      <div id="pageView"></div>
+      <div id="textView" class="text-view" hidden></div>
+    </div>
+    <p class="toast" id="toast" role="status" hidden></p>
+    <p class="status" id="status" role="status">読み込み中...</p>
+
+    <div class="note">
+      <h2>使い方</h2>
+      <ol>
+        <li>左の枠に PDF をドラッグ＆ドロップします（クリックして選んでも開けます）。</li>
+        <li data-i18n>「ページの見た目」には、ページがそのまま出ます。見分けた段の境目は点線、読む順は番号で示します。<b>段落をクリック（タップ）すると、その段落の文章がコピーされます</b>。次の段やページに続く段落は、続きの部分も一緒にコピーされます。</li>
+        <li data-i18n>一部だけ欲しいときは、<b>文字をマウスでなぞって選び、Ctrl+C を押します</b>（Mac は ⌘C、右クリックの「コピー」でも）。段をまたいで選んでも、読む順でコピーされます。</li>
+        <li>「並べて見る」では、ページの横にそのページの文章が並びます。段落にマウスを乗せると、ページと文章の同じ所に色が付きます。</li>
+        <li>段を見分け損ねたページは、そのページの見出しの選択欄で1段・2段を選び直します。</li>
+        <li>「テキスト」に切り替えると、段の順に並べた文章が出ます。一部を選んでコピーするか、「テキストをすべてコピー」を押します。</li>
+      </ol>
+      <h2>うまくいかないとき</h2>
+      <ul>
+        <li>スキャンした画像だけの PDF は、ページの見た目は使えますが、文字は抜き出せません（自動では見分けられないので、「すべて2段として読む」を選びます）。</li>
+        <li>縦書きの PDF には対応していません。</li>
+        <li>文字が化けるときは、PDF の作り方（フォントの埋め込み方）によるものです。ページの見た目で読んでください。</li>
+      </ul>
+    </div>
+  </div>
+</main>
+
+<footer>
+  ブラウザだけで動く無料ツールです。<span data-i18n>PDF の読み込みには <a href="https://mozilla.github.io/pdf.js/">PDF.js</a>（Mozilla、Apache License 2.0）を使っています。</span><br>
+  <span data-i18n>いずれのサービスとも関係のない<strong>非公式</strong>のツールです。</span><br>
+  <a href="https://shiki365.github.io/">ほかのツールも見る（shiki365 のツール置き場）</a> ・ <a href="https://shiki365.github.io/#contact">不具合の報告・感想</a> ・ <a href="https://marshmallow-qa.com/jisg2c3imbza76d">ほしいツールの要望（マシュマロ）</a> ・ <a href="https://sabunomisogi.booth.pm/items/8891048">開発を応援する（BOOTH）</a><br>
+  <span>v1.0</span> ・ <span>最終更新</span> 2026-12-16
+</footer>
+
+<script src="layout.v1.js?v=2"></script>
+<script src="app.v1.js?v=2"></script>
+</body>
+</html>

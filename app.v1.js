@@ -6,7 +6,7 @@
  *   - the page view: each page as it is (two columns stay two columns), rendered only when it comes near the
  *     screen. Over it go the reading order that was found (the column gutter, a number on each region) and a
  *     see-through area on every paragraph: a click (a tap) copies that paragraph's text. The areas hold the
- *     text itself, transparent, so any stretch can be selected with the mouse and copied with Ctrl+C.
+ *     text itself, transparent, so any stretch can be selected (mouse, or touch and hold) and copied.
  *   - side by side: the page view with each page's text next to it. Page and text share a row, so they stay
  *     together however far one scrolls; pointing at a paragraph marks it on both sides.
  *   - the text view: the text of all pages in reading order, ready to copy.
@@ -198,7 +198,7 @@
     $("#copyAll").addEventListener("click", async () => {
       const text = $("#textView").textContent;
       if (await copyText(text)) status(t("テキストをコピーしました（{n} 文字）。", { n: text.length }));
-      else status(t("コピーできませんでした。テキストの表示で文章を選んで、Ctrl+C でコピーしてください。"), true);
+      else status(t("コピーできませんでした。テキストの表示で文章を選び（スマホでは長押し）、Ctrl+C か「コピー」を押してください。"), true);
     });
     // Side by side: the paragraph under the pointer, on the page and in the text.
     $("#pageView").addEventListener("pointerover", ev => {
@@ -220,7 +220,7 @@
       const ok = await copyText(para.text);
       for (const el of $$("#pageView .copied")) el.classList.remove("copied");
       if (!ok) {
-        toast(t("コピーできませんでした。テキストの表示で文章を選んで、Ctrl+C でコピーしてください。"), true);
+        toast(t("コピーできませんでした。テキストの表示で文章を選び（スマホでは長押し）、Ctrl+C か「コピー」を押してください。"), true);
         return;
       }
       for (const el of $$('#pageView [data-para="' + index + '"]')) el.classList.add("copied");
@@ -381,7 +381,7 @@
     flashTimer = setTimeout(() => {
       el.hidden = true;
       for (const hit of $$("#pageView .copied")) hit.classList.remove("copied");
-    }, 2200);
+    }, isError ? 6000 : 2200);   // a failure says what to do instead: time to read it
   }
 
   // ---------------------------------------------------------------- opening a file
@@ -510,7 +510,7 @@
     const textless = pages.filter(p => !p.items.length).length;
     const vertical = pages.filter(p => p.layout.vertical).length;
     $("#fileInfo").textContent = t("{name}（{n} ページ）", { name: file.name, n: count });
-    let message = t("開きました。2段組と見分けたページ: {two} / {n}。段落をクリック（タップ）するとその文章を、文字をなぞって Ctrl+C を押すと選んだ所をコピーできます。", { two: twoCol, n: count });
+    let message = t("開きました。2段組と見分けたページ: {two} / {n}。段落をクリック（タップ）すると、その文章をコピーできます。一部だけ欲しいときは、文字をなぞって（スマホでは長押しして）選び、Ctrl+C か「コピー」を押します。", { two: twoCol, n: count });
     if (textless === count) message = t("開きました。この PDF には文字の情報がありません（スキャンした画像など）。ページの見た目だけ使えます。");
     else if (vertical > count / 2) message = t("開きました。縦書きのページが多いようです。縦書きには対応していないため、順番が正しくならないことがあります。");
     status(message, false);

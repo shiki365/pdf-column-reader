@@ -633,7 +633,7 @@
       page.kindEl = kind;
       const select = document.createElement("select");
       select.setAttribute("aria-label", t("p.{n} の段組", { n: page.number }));
-      for (const [value, label] of [["global", t("左の設定に従う")], ["one", t("このページは1段")], ["two", t("このページは2段")]]) {
+      for (const [value, label] of [["global", t("全体の設定に従う")], ["one", t("このページは1段")], ["two", t("このページは2段")]]) {
         const option = document.createElement("option");
         option.value = value;
         option.textContent = label;

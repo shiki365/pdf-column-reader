@@ -2,10 +2,10 @@
 <html lang="ja" data-langs="ja en ko">
 <head>
 <meta charset="utf-8">
-<script src="i18n.v1.js?v=3"></script>
-<script src="lang.en.v1.js?v=3"></script>
-<script src="lang.ko.v1.js?v=3"></script>
-<script src="theme.v1.js?v=3"></script>
+<script src="i18n.v1.js?v=4"></script>
+<script src="lang.en.v1.js?v=4"></script>
+<script src="lang.ko.v1.js?v=4"></script>
+<script src="theme.v1.js?v=4"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>2段組PDFリーダー | shiki365 のツール置き場</title>
 <meta name="description" content="コピーしにくい2段組のシナリオやルールブックの PDF から、文章を段の順に取り出すツール。段落をクリック（タップ）するとその文章をコピーでき、全文もまとめて取り出せます。PDF はどこにも送られません。無料・登録不要。">
@@ -323,7 +323,7 @@
         </select></div>
       <div class="row" id="splitRow" hidden><label for="split">段の境目</label>
         <span class="with-value"><input type="range" id="split" min="30" max="70" step="1" value="50"><output id="splitOut"></output></span></div>
-      <p class="desc">自動では、ページの中ほどにある縦のすき間を段の境目とみなします。うまく分かれないページは、右のページの見出しで1段・2段を選び直せます。</p>
+      <p class="desc">すべてのページに効く、全体の設定です。自動では、ページの中ほどにある縦のすき間を段の境目とみなします。うまく分かれないページは、そのページの上にある選択欄で1段・2段を選び直せます。</p>
       <div class="row"><label for="marginTop">上を除く</label>
         <span class="with-value"><input type="range" id="marginTop" min="0" max="15" step="0.5" value="0"><output id="marginTopOut"></output></span></div>
       <div class="row"><label for="marginBottom">下を除く</label>
@@ -346,7 +346,7 @@
         <span class="with-value"><input type="range" id="pageWidth" min="40" max="100" step="5" value="100"><output id="pageWidthOut"></output></span></div>
       <div class="row"><label for="fontSize">文字の大きさ</label>
         <span class="with-value"><input type="range" id="fontSize" min="12" max="24" step="1" value="15"><output id="fontSizeOut"></output></span></div>
-      <p class="desc">「文字の大きさ」はテキストに効きます。並べて見るときは、「ページの幅」を狭めるとテキストの幅が広がります。</p>
+      <p class="desc">「文字の大きさ」はテキストに効きます。ページとテキストが横に並ぶときは、「ページの幅」を狭めるとテキストの幅が広がります。</p>
     </fieldset>
 
     <fieldset>
@@ -381,11 +381,11 @@
     <div class="note">
       <h2>使い方</h2>
       <ol>
-        <li>左の枠に PDF をドラッグ＆ドロップします（クリックして選んでも開けます）。</li>
+        <li>「PDF」の枠にファイルをドラッグ＆ドロップします。枠をクリック（タップ）して選んでも開けます。</li>
         <li data-i18n>「ページの見た目」には、ページがそのまま出ます。見分けた段の境目は点線、読む順は番号で示します。<b>段落をクリック（タップ）すると、その段落の文章がコピーされます</b>。次の段やページに続く段落は、続きの部分も一緒にコピーされます。</li>
         <li data-i18n>一部だけ欲しいときは、<b>文字をマウスでなぞって選び、Ctrl+C を押します</b>（Mac は ⌘C、右クリックの「コピー」でも）。段をまたいで選んでも、読む順でコピーされます。</li>
-        <li>「並べて見る」では、ページの横にそのページの文章が並びます。段落にマウスを乗せると、ページと文章の同じ所に色が付きます。</li>
-        <li>段を見分け損ねたページは、そのページの見出しの選択欄で1段・2段を選び直します。</li>
+        <li>「並べて見る」では、ページの横（スマホのように幅の狭い画面では下）に、そのページの文章が並びます。段落にマウスを乗せると、ページと文章の同じ所に色が付きます。</li>
+        <li>段を見分け損ねたページは、そのページの上にある選択欄で1段・2段を選び直します。</li>
         <li>「テキスト」に切り替えると、段の順に並べた文章が出ます。一部を選んでコピーするか、「テキストをすべてコピー」を押します。</li>
       </ol>
       <h2>うまくいかないとき</h2>
@@ -402,10 +402,10 @@
   ブラウザだけで動く無料ツールです。<span data-i18n>PDF の読み込みには <a href="https://mozilla.github.io/pdf.js/">PDF.js</a>（Mozilla、Apache License 2.0）を使っています。</span><br>
   <span data-i18n>いずれのサービスとも関係のない<strong>非公式</strong>のツールです。</span><br>
   <a href="https://shiki365.github.io/">ほかのツールも見る（shiki365 のツール置き場）</a> ・ <a href="https://shiki365.github.io/#contact">不具合の報告・感想</a> ・ <a href="https://marshmallow-qa.com/jisg2c3imbza76d">ほしいツールの要望（マシュマロ）</a> ・ <a href="https://sabunomisogi.booth.pm/items/8891048">開発を応援する（BOOTH）</a><br>
-  <span>v1.0</span> ・ <span>最終更新</span> 2026-12-23
+  <span>v1.1</span> ・ <span>最終更新</span> 2026-12-23
 </footer>
 
-<script src="layout.v1.js?v=3"></script>
-<script src="app.v1.js?v=3"></script>
+<script src="layout.v1.js?v=4"></script>
+<script src="app.v1.js?v=4"></script>
 </body>
 </html>
